@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  nom          String
+  createdAt    DateTime @default(now())
+}
+
+model Article {
+  id         String    @id @default(cuid())
+  titre      String
+  slug       String    @unique
+  type       String    @default("article") // "article" | "communique"
+  resume     String?
+  contenu    String // Markdown
+  imageUrl   String?
+  urlExterne String? // lien vers une information en ligne (actualité externe)
+  source     String? // nom du média/source pour les liens externes
+  publieLe   DateTime
+  statut     String    @default("brouillon") // "brouillon" | "publie"
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model Publication {
+  id           String    @id @default(cuid())
+  titre        String
+  description  String?
+  type         String    @default("revue") // "revue" | "bulletin" | "annuaire"
+  fichierUrl   String? // PDF — null tant que le fichier n'est pas fourni
+  couvertureUrl String?
+  annee        Int?
+  publieLe     DateTime  @default(now())
+  statut       String    @default("publie")
+  createdAt    DateTime  @default(now())
+}
+
+model Chercheur {
+  id          String  @id @default(cuid())
+  nom         String
+  institution String
+  domaine     String
+  email       String?
+  telephone   String?
+  ordre       Int     @default(0)
+}
+
+model Centre {
+  id          String  @id @default(cuid())
+  nom         String
+  sigle       String?
+  domaine     String? // domaine de rattachement (ex. "Sciences et Technologies")
+  ville       String?
+  discipline  String?
+  description String?
+  email       String?
+  telephone   String?
+  siteWeb     String?
+  ordre       Int     @default(0)
+}
+
+model MembreConseil {
+  id         String   @id @default(cuid())
+  nom        String
+  role       String // "president" | "membre" | "vice"
+  organe     String   @default("presidium") // "presidium" | "secretariat"
+  portraitUrl String?
+  bio        String?
+  rechercheUrl String? // profil scientifique (ex. ResearchGate)
+  ordre      Int      @default(0)
+}
+
+model Ouvrage {
+  id        String  @id @default(cuid())
+  titre     String
+  type      String  @default("article") // "article" | "ouvrage" | "these"
+  annee     Int?
+  url       String? // lien externe (ResearchGate, éditeur…)
+  ordre     Int     @default(0)
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  nom       String
+  email     String
+  sujet     String?
+  message   String
+  lu        Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
