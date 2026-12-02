@@ -39,10 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
+.env.neon 
 # database locale
 /prisma/dev.db
 /prisma/dev.db-journal
 
 # uploads locaux (PDF, images — non versionnés)
 /public/uploads/
+
+.vercel

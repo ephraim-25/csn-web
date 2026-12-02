@@ -1,11 +1,10 @@
 "use server";
 
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { deleteUpload, saveUpload } from "@/lib/storage";
 import {
   createSession,
   destroySession,
@@ -44,21 +43,6 @@ async function requireAdmin() {
   return uid;
 }
 
-// ---------- Upload ----------
-
-const ALLOWED_EXT = new Set([".pdf", ".jpg", ".jpeg", ".png", ".webp"]);
-
-async function saveUpload(file: File, folder: string): Promise<string | null> {
-  if (!file || file.size === 0) return null;
-  const ext = path.extname(file.name).toLowerCase();
-  if (!ALLOWED_EXT.has(ext)) return null;
-  const dir = path.join(process.cwd(), "public", "uploads", folder);
-  await mkdir(dir, { recursive: true });
-  const name = `${Date.now()}-${randomBytes(6).toString("hex")}${ext}`;
-  await writeFile(path.join(dir, name), Buffer.from(await file.arrayBuffer()));
-  return `/uploads/${folder}/${name}`;
-}
-
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -88,7 +72,15 @@ export async function saveArticle(formData: FormData) {
   const publieLe = str(formData, "publieLe") || new Date().toISOString().slice(0, 10);
   if (!titre || !contenu) return;
 
-  const imageUrl = (await saveUpload(formData.get("image") as File, "articles")) ?? optStr(formData, "imageExistante");
+  const previous = id
+    ? await prisma.article.findUnique({ where: { id }, select: { imageUrl: true } })
+    : null;
+  const imageUrl =
+    (await saveUpload(formData.get("image") as File, "articles")) ??
+    optStr(formData, "imageExistante");
+  if (imageUrl && imageUrl !== previous?.imageUrl) {
+    await deleteUpload(previous?.imageUrl);
+  }
   let slug = slugify(str(formData, "slug") || titre);
   if (!slug) slug = `article-${Date.now()}`;
 
@@ -118,13 +110,22 @@ export async function saveArticle(formData: FormData) {
     }
   }
   revalidatePath("/actualites");
+  revalidatePath(`/actualites/${slug}`);
   revalidatePath("/");
   redirect("/admin/articles");
 }
 
 export async function deleteArticle(id: string) {
   await requireAdmin();
+  const article = await prisma.article.findUnique({
+    where: { id },
+    select: { slug: true, imageUrl: true },
+  });
   await prisma.article.delete({ where: { id } });
+  if (article) {
+    await deleteUpload(article.imageUrl);
+    revalidatePath(`/actualites/${article.slug}`);
+  }
   revalidatePath("/actualites");
   revalidatePath("/");
 }
@@ -135,34 +136,57 @@ export async function savePublication(formData: FormData) {
   await requireAdmin();
   const id = str(formData, "id");
   const titre = str(formData, "titre");
+  const previous = id
+    ? await prisma.publication.findUnique({
+        where: { id },
+        select: { fichierUrl: true, couvertureUrl: true },
+      })
+    : null;
   const fichier = await saveUpload(formData.get("fichier") as File, "publications");
-  const fichierUrl =
-    fichier ?? (optStr(formData, "fichierExistant") || null);
+  const fichierUrl = fichier ?? (optStr(formData, "fichierExistant") || null);
   if (!titre) return;
 
   const annee = str(formData, "annee");
+  const newCouverture = await saveUpload(
+    formData.get("couverture") as File,
+    "publications",
+  );
+  const couvertureUrl = newCouverture ?? optStr(formData, "couvertureExistante");
   const data = {
     titre,
     description: optStr(formData, "description"),
     type: str(formData, "type") || "revue",
     fichierUrl,
-    couvertureUrl:
-      (await saveUpload(formData.get("couverture") as File, "publications")) ??
-      optStr(formData, "couvertureExistante"),
+    couvertureUrl,
     annee: annee ? parseInt(annee, 10) : null,
     statut: str(formData, "statut") || "publie",
   };
 
   if (id) await prisma.publication.update({ where: { id }, data });
   else await prisma.publication.create({ data });
+
+  // Nettoyer les fichiers remplacés (best-effort)
+  if (fichier && fichier !== previous?.fichierUrl)
+    await deleteUpload(previous?.fichierUrl);
+  if (newCouverture && newCouverture !== previous?.couvertureUrl)
+    await deleteUpload(previous?.couvertureUrl);
+
   revalidatePath("/publications");
+  revalidatePath("/");
   redirect("/admin/publications");
 }
 
 export async function deletePublication(id: string) {
   await requireAdmin();
+  const publication = await prisma.publication.findUnique({
+    where: { id },
+    select: { fichierUrl: true, couvertureUrl: true },
+  });
   await prisma.publication.delete({ where: { id } });
+  await deleteUpload(publication?.fichierUrl);
+  await deleteUpload(publication?.couvertureUrl);
   revalidatePath("/publications");
+  revalidatePath("/");
 }
 
 // ---------- Centres ----------
@@ -188,6 +212,7 @@ export async function saveCentre(formData: FormData) {
   if (id) await prisma.centre.update({ where: { id }, data });
   else await prisma.centre.create({ data });
   revalidatePath("/centres");
+  revalidatePath("/");
   redirect("/admin/centres");
 }
 
@@ -195,6 +220,7 @@ export async function deleteCentre(id: string) {
   await requireAdmin();
   await prisma.centre.delete({ where: { id } });
   revalidatePath("/centres");
+  revalidatePath("/");
 }
 
 // ---------- Chercheurs (annuaire) ----------
@@ -236,9 +262,18 @@ export async function saveMembre(formData: FormData) {
   const role = str(formData, "role");
   if (!nom || !role) return;
 
+  const previous = id
+    ? await prisma.membreConseil.findUnique({
+        where: { id },
+        select: { portraitUrl: true },
+      })
+    : null;
   const portraitUrl =
     (await saveUpload(formData.get("portrait") as File, "membres")) ??
     optStr(formData, "portraitExistante");
+  if (portraitUrl && portraitUrl !== previous?.portraitUrl) {
+    await deleteUpload(previous?.portraitUrl);
+  }
   const data = {
     nom,
     role,
@@ -287,7 +322,12 @@ export async function deleteOuvrage(id: string) {
 
 export async function deleteMembre(id: string) {
   await requireAdmin();
+  const membre = await prisma.membreConseil.findUnique({
+    where: { id },
+    select: { portraitUrl: true },
+  });
   await prisma.membreConseil.delete({ where: { id } });
+  await deleteUpload(membre?.portraitUrl);
   revalidatePath("/conseil");
   revalidatePath("/");
 }
