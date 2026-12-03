@@ -4,3 +4,17 @@
 export function memberPhotosVisible(): boolean {
   return process.env.SHOW_MEMBER_PHOTOS === "true";
 }
+
+// Portrait officiel du Président utilisé en repli lorsque aucun
+// portraitUrl n'est renseigné en base.
+export const DEFAULT_PRESIDENT_PHOTO = "/images/president-csn.jpg";
+
+export function memberPhotoUrl(membre: {
+  role: string;
+  portraitUrl: string | null;
+}): string | null {
+  return (
+    membre.portraitUrl ??
+    (membre.role === "president" ? DEFAULT_PRESIDENT_PHOTO : null)
+  );
+}

@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import Image from "next/image";
 import { prisma } from "@/lib/prisma";
 import { Markdown } from "@/components/markdown";
-import { memberPhotosVisible } from "@/lib/photos";
+import { memberPhotoUrl, memberPhotosVisible } from "@/lib/photos";
 import { A_FOURNIR, GOUVERNANCE } from "@/lib/content";
 
 export const metadata: Metadata = {
@@ -60,9 +60,9 @@ async function ConseilContent() {
     <article className="rounded-[2px] border border-ink/10 bg-white p-6">
       {m ? (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          {showPhotos && m.portraitUrl ? (
+          {showPhotos && memberPhotoUrl(m) ? (
             <Image
-              src={m.portraitUrl}
+              src={memberPhotoUrl(m)!}
               alt={`Portrait de ${m.nom}`}
               width={120}
               height={120}

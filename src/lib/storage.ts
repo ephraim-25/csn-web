@@ -5,9 +5,12 @@ import path from "node:path";
 
 const ALLOWED_EXT = new Set([".pdf", ".jpg", ".jpeg", ".png", ".webp"]);
 
-// En production (BLOB_READ_WRITE_TOKEN défini) les fichiers vont sur Vercel Blob.
-// En développement sans token, repli sur public/uploads/ (local uniquement).
-const useBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+// En production (token Blob défini) les fichiers vont sur Vercel Blob.
+// BLOB_READ_WRITE_TOKEN est prioritaire ; CSN_READ_WRITE_TOKEN est accepté
+// en alternative. Sans token, repli sur public/uploads/ (local uniquement).
+const blobToken =
+  process.env.BLOB_READ_WRITE_TOKEN ?? process.env.CSN_READ_WRITE_TOKEN;
+const useBlob = Boolean(blobToken);
 
 export async function saveUpload(
   file: File | null,
@@ -20,7 +23,10 @@ export async function saveUpload(
   const pathname = `${folder}/${Date.now()}-${randomBytes(6).toString("hex")}${ext}`;
 
   if (useBlob) {
-    const blob = await put(pathname, file, { access: "public" });
+    const blob = await put(pathname, file, {
+      access: "public",
+      token: blobToken,
+    });
     return blob.url;
   }
 
@@ -38,7 +44,7 @@ export async function deleteUpload(url: string | null | undefined) {
   if (!url) return;
   try {
     if (url.includes("blob.vercel-storage.com")) {
-      await del(url);
+      await del(url, { token: blobToken });
     } else if (url.startsWith("/uploads/")) {
       await unlink(path.join(process.cwd(), "public", url));
     }

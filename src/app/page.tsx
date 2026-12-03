@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { memberPhotosVisible } from "@/lib/photos";
+import { memberPhotoUrl, memberPhotosVisible } from "@/lib/photos";
 import { NewsCarousel } from "@/components/news-carousel";
 import {
   A_FOURNIR,
@@ -175,9 +175,9 @@ async function InstanceContent() {
               key={membre!.id}
               className="flex items-center gap-5 rounded-[2px] border border-white/15 bg-white/5 p-5 backdrop-blur"
             >
-              {showPhotos && membre!.portraitUrl ? (
+              {showPhotos && memberPhotoUrl(membre!) ? (
                 <Image
-                  src={membre!.portraitUrl}
+                  src={memberPhotoUrl(membre!)!}
                   alt={`Portrait de ${membre!.nom}`}
                   width={80}
                   height={80}

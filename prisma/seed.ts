@@ -116,7 +116,7 @@ async function main() {
         nom: "Prof. Pius Mpiana Tshimankinda",
         role: "president",
         organe: "presidium",
-        portraitUrl: "/uploads/membres/president.jpg",
+        portraitUrl: null, // repli : /images/president-csn.jpg (voir src/lib/photos.ts)
         rechercheUrl:
           "https://www.researchgate.net/profile/Pius-Tshimankinda-Mpiana",
         ordre: 1,
